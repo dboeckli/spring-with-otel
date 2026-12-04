@@ -1,4 +1,12 @@
-# Spring Boot 6 Open Telemetry Project
+# Spring 6 OpenTelemetry Project
+
+[![Maven Build](https://github.com/dboeckli/spring-with-otel/actions/workflows/maven-build.yml/badge.svg)](https://github.com/dboeckli/spring-with-otel/actions/workflows/maven-build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-with-otel&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-with-otel)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-with-otel&metric=coverage)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-with-otel)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-with-otel&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-with-otel)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-with-otel&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-with-otel)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_spring-with-otel&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=dboeckli_spring-with-otel)
 
 ## Observability / Monitoring Setup
 
@@ -172,55 +180,17 @@ Dieses Repo ist für den Betrieb in einer Docker-Sandbox mit dem opencode-sandbo
 Initial-Setup (einmalig, Kit-Quellen erlauben):
 
 ```powershell
-sbx settings set kit.allowedSources --% "[\"docker.io/\",\"codeberg.org/dboeckli/\"]"
+sbx settings set kit.allowedSources --% "[\"docker.io/\",\"github.com/dboeckli/\",\"codeberg.org/dboeckli/\"]"
 ```
 
 Sandbox starten (PowerShell):
 
 ```powershell
-sbx run opencode `
-    --kit "git+https://codeberg.org/dboeckli/opencode-sandbox-kit.git#dir=opencode-agent" `
-    --template docker.cloudsmith.io/dboeckli/sbx/sbx-opencode-tooling:latest `
+sbx run docker.io/domboeckli/sbx-opencode:latest `
     --skills=off `
-    --static-mcp idea `
+    --static-mcp idea,k8s,docker `
     . `
     "C:\development\maven-repo:ro"
-```
-
-Mit Kubernetes-Support zusätzlich die Host-kubeconfig mounten:
-
-```powershell
-sbx run opencode `
-    --kit "git+https://codeberg.org/dboeckli/opencode-sandbox-kit.git#dir=opencode-agent" `
-    --template docker.cloudsmith.io/dboeckli/sbx/sbx-opencode-tooling:latest `
-    --skills=off `
-    --static-mcp idea `
-    . `
-    "$env:USERPROFILE\.kube:ro" `
-    "C:\development\maven-repo:ro"
-```
-
-Sandbox aus WSL starten:
-
-```bash
-sbx run opencode \
-    --kit "git+https://codeberg.org/dboeckli/opencode-sandbox-kit.git#dir=opencode-agent" \
-    --template docker.cloudsmith.io/dboeckli/sbx/sbx-opencode-tooling:latest \
-    --skills=off \
-    --static-mcp idea \
-    .
-```
-
-Apply the kit to an existing sandbox (restarts the sandbox, VM state is kept):
-
-```powershell
-sbx kit add opencode-spring-with-otel "git+https://codeberg.org/dboeckli/opencode-sandbox-kit.git#dir=opencode-agent"
-```
-
-Sandbox entfernen:
-
-```powershell
-sbx remove opencode-spring-with-otel
 ```
 
 ### Start the app
@@ -233,3 +203,7 @@ docker compose up        # optional: Stack manuell starten (sonst startet er mit
 
 Danach die IntelliJ-Run-Config `SpringApplication` starten (`.run/SpringApplication.run.xml`, Main-Class `ch.dboeckli.example.otel.SpringApplication`). UIs/Dienste siehe oben (Prometheus `:9090`, Jaeger `:16686`, Zipkin `:9411`, Elasticsearch `:9200`, Kibana `:5601`, Elastic APM `:8200`).
 
+## Credits
+
+Many thanks to **John Thompson** ([@springframeworkguru](https://github.com/springframeworkguru), [springframework.guru](https://springframework.guru))
+for his excellent Spring Framework / Spring Boot courses on Udemy.
