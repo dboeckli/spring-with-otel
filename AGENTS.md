@@ -24,8 +24,8 @@
 
 Build order: `validate` (format) → `compile` → `test` (surefire, `*Test`) → `verify` (failsafe, `*IT`,
 compose + helm lint/template) → `install` (docker image build + helm dry-run/package) → `deploy`
-(push docker image + helm chart; CI only). CI runs `mvn -B -e deploy` (master) and
-`mvn -B -e verify -Dskip.start.stop.springboot=true -Dskip.docker.build=true -Dskip.docker.publish=true`
+(push docker image + helm chart; CI only). CI runs `./mvnw -B -e deploy` (master) and
+`./mvnw -B -e verify -Dskip.start.stop.springboot=true -Dskip.docker.build=true -Dskip.docker.publish=true`
 + Sonar (analyze job).
 
 After changing code, always verify: run the relevant Maven goal above and report its output (evidence,
@@ -102,7 +102,7 @@ and pushed via `helm registry login`/`helm push` to `oci://registry-1.docker.io/
 - CI pins Helm `v4.3.2` via `azure/setup-helm@v5.1.0` before the first Helm call (runner default is
   Helm 3). The sandbox kit ships Helm 4 as `helm`, so `-Dhelm.executable=helm4` is no longer needed.
 
-- `maven-build.yml`: `setup` (version calc) → `build` (`mvn -B -e deploy` incl. docker/helm push) →
+- `maven-build.yml`: `setup` (version calc) → `build` (`./mvnw -B -e deploy` incl. docker/helm push) →
   `analyze` (`verify` with docker/start-stop skips + SonarCloud) → `Trigger-Deploy` (runs
   `deploy-and-test-cluster.yml`, push only).
 - `release.yml`: Maven release flow (main/master only, requires SNAPSHOT).
