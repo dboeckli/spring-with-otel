@@ -5,15 +5,16 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.client.RestClient;
 
 import java.util.List;
 
@@ -31,12 +32,19 @@ class HelloControllerIT {
     int port;
 
     @Autowired
-    TestRestTemplate restTemplate;
+    RestClient.Builder restClientBuilder;
+
+    RestClient restClient;
+
+    @BeforeEach
+    void setUp() {
+        restClient = restClientBuilder.build();
+    }
 
     @Test
     void hello_returnsHelloMessage() {
         String url = "http://localhost:" + port + "/hello";
-        ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
+        ResponseEntity<String> response = restClient.get().uri(url).retrieve().toEntity(String.class);
 
         assertAll(() -> assertThat(response.getStatusCode().is2xxSuccessful()).isTrue(),
                 () -> assertThat(response.getBody()).isEqualTo("{\"message\":\"hello\"}"));
@@ -50,7 +58,7 @@ class HelloControllerIT {
         logger.addAppender(listAppender);
 
         String url = "http://localhost:" + port + "/hello";
-        restTemplate.getForEntity(url, String.class);
+        restClient.get().uri(url).retrieve().toEntity(String.class);
         List<ILoggingEvent> logEvents = listAppender.list;
 
         assertAll(() -> assertNotNull(logEvents), () -> assertEquals(3, logEvents.size()),

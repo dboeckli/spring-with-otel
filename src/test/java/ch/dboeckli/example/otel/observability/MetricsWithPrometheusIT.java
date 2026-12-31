@@ -2,17 +2,17 @@ package ch.dboeckli.example.otel.observability;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
-import java.util.List;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,24 +32,28 @@ class MetricsWithPrometheusIT {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Autowired
-    TestRestTemplate restTemplate;
+    RestClient.Builder restClientBuilder;
+
+    RestClient restClient;
 
     @LocalServerPort
     int port;
 
+    @BeforeEach
+    void setUp() {
+        restClient = restClientBuilder.defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {
+        }).build();
+    }
+
     @Test
     void prometheus_server_has_metrics_after_hello_call() {
         String helloUrl = "http://localhost:" + port + "/hello";
-        ResponseEntity<String> helloResponse = restTemplate.getForEntity(helloUrl, String.class);
+        ResponseEntity<String> helloResponse = restClient.get().uri(helloUrl).retrieve().toEntity(String.class);
         log.info("Hello response: status={}, body={}", helloResponse.getStatusCode(), helloResponse.getBody());
         assertEquals(HttpStatus.OK, helloResponse.getStatusCode());
 
         String prometheus = "http://localhost:9090/api/v1/query";
         String httpQuery = prometheus + "?query=http_server_request_duration_seconds_count";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        HttpEntity<Void> request = new HttpEntity<>(headers);
 
         try {
             ResponseEntity<String> httpMetric = await().atMost(Duration.ofSeconds(120))
@@ -57,23 +61,30 @@ class MetricsWithPrometheusIT {
                 .pollInterval(Duration.ofSeconds(2))
                 .conditionEvaluationListener(condition -> log.info("Polling Prometheus ({}): {}",
                         condition.getRemainingTimeInMS(), httpQuery))
-                .until(() -> restTemplate.exchange(httpQuery, HttpMethod.GET, request, String.class), resp -> {
-                    log.info("Prometheus poll response: status={}, body={}", resp.getStatusCode(),
-                            this.pretty(resp.getBody()));
+                .until(() -> restClient.get()
+                    .uri(httpQuery)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .toEntity(String.class), resp -> {
+                        log.info("Prometheus poll response: status={}, body={}", resp.getStatusCode(),
+                                this.pretty(resp.getBody()));
 
-                    return resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null
-                            && resp.getBody().contains("\"status\":\"success\"")
-                            && resp.getBody().contains("\"resultType\":\"vector\"")
-                            && resp.getBody().contains("\"metric\"");
-                });
+                        return resp.getStatusCode().is2xxSuccessful() && resp.getBody() != null
+                                && resp.getBody().contains("\"status\":\"success\"")
+                                && resp.getBody().contains("\"resultType\":\"vector\"")
+                                && resp.getBody().contains("\"metric\"");
+                    });
 
             log.info("Prometheus response for http_server_request_duration_seconds_count: {}",
                     this.pretty(httpMetric.getBody()));
 
             // show all possible values for the metric (Erfolgsfall)
             String allValuesQuery = "http://localhost:9090/api/v1/label/__name__/values";
-            ResponseEntity<String> allValuesResponse = restTemplate.exchange(allValuesQuery, HttpMethod.GET, request,
-                    String.class);
+            ResponseEntity<String> allValuesResponse = restClient.get()
+                .uri(allValuesQuery)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .toEntity(String.class);
             log.info("Prometheus all values: status={}, body={}", allValuesResponse.getStatusCode(),
                     this.pretty(allValuesResponse.getBody()));
         }
@@ -83,8 +94,11 @@ class MetricsWithPrometheusIT {
             // trotzdem alle verfügbaren Metric-Namen loggen
             String allValuesQuery = "http://localhost:9090/api/v1/label/__name__/values";
             try {
-                ResponseEntity<String> allValuesResponse = restTemplate.exchange(allValuesQuery, HttpMethod.GET,
-                        request, String.class);
+                ResponseEntity<String> allValuesResponse = restClient.get()
+                    .uri(allValuesQuery)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .toEntity(String.class);
                 log.info("Prometheus all values (on failure): status={}, body={}", allValuesResponse.getStatusCode(),
                         this.pretty(allValuesResponse.getBody()));
             }
