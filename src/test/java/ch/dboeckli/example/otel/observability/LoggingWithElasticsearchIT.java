@@ -3,17 +3,17 @@ package ch.dboeckli.example.otel.observability;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
-import java.util.List;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,16 +28,24 @@ class LoggingWithElasticsearchIT {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Autowired
-    TestRestTemplate restTemplate;
+    RestClient.Builder restClientBuilder;
+
+    RestClient restClient;
 
     @LocalServerPort
     int port;
+
+    @BeforeEach
+    void setUp() {
+        restClient = restClientBuilder.defaultStatusHandler(HttpStatusCode::isError, (request, response) -> {
+        }).build();
+    }
 
     @Test
     void elasticsearch_has_logs_after_hello_call() {
         // 1) Aktion auslösen, die Logs erzeugt
         String helloUrl = "http://localhost:" + port + "/hello";
-        ResponseEntity<String> helloResponse = restTemplate.getForEntity(helloUrl, String.class);
+        ResponseEntity<String> helloResponse = restClient.get().uri(helloUrl).retrieve().toEntity(String.class);
         log.info("Hello response: status={}, body={}", helloResponse.getStatusCode(), helloResponse.getBody());
         assertEquals(HttpStatus.OK, helloResponse.getStatusCode());
 
@@ -58,17 +66,18 @@ class LoggingWithElasticsearchIT {
                 }
                 """;
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> request = new HttpEntity<>(queryJson, headers);
-
         ResponseEntity<String> resp = await().atMost(Duration.ofSeconds(90))
             .pollDelay(Duration.ofSeconds(3))
             .pollInterval(Duration.ofSeconds(3))
             .conditionEvaluationListener(
                     c -> log.info("Polling Elasticsearch ({}ms): {}", c.getRemainingTimeInMS(), esSearchUrl))
-            .until(() -> restTemplate.exchange(esSearchUrl, HttpMethod.GET, request, String.class),
+            .until(() -> restClient.method(HttpMethod.GET)
+                .uri(esSearchUrl)
+                .contentType(MediaType.APPLICATION_JSON)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(queryJson)
+                .retrieve()
+                .toEntity(String.class),
                     r -> r.getStatusCode().is2xxSuccessful() && r.getBody() != null && containsHits(r.getBody()));
 
         log.info("Elasticsearch response: {}", pretty(resp.getBody()));
